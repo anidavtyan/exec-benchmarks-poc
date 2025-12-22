@@ -1,0 +1,36 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: warm-service
+  namespace: default
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "1"
+    spec:
+      containers:
+      - image: bench-python:3.11   # single-arch image you built
+        ports:
+        - containerPort: 8080
+        command:
+        - python3
+        - -c
+        - |
+          import os, socket
+          from http.server import BaseHTTPRequestHandler, HTTPServer
+
+          port = int(os.environ.get("PORT", 8080))
+
+          class H(BaseHTTPRequestHandler):
+              def do_GET(self):
+                  for _ in range(50000): pass
+                  self.send_response(200)
+                  self.end_headers()
+                  self.wfile.write(b"OK")
+
+          # bind immediately, no delay
+          HTTPServer(("0.0.0.0", port), H).serve_forever()
+
+#kubectl apply -f warm-service.yaml
+#kubectl wait ksvc warm-service -n default --for=condition=Ready --timeout=300s

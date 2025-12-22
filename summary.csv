@@ -1,0 +1,6 @@
+Metric,Avg,Min,Med,Max,P(90),P(95)
+knative_warm_request_ms,N/A,N/A,N/A,N/A,N/A,N/A
+knative_cold_start_ms,N/A,N/A,N/A,N/A,N/A,N/A
+argo_lifecycle_ms,N/A,N/A,N/A,N/A,N/A,N/A
+argo_submit_ms,149.00,96.00,149.00,202.00,191.40,196.70
+argo_poll_count,N/A,N/A,N/A,N/A,N/A,N/A
