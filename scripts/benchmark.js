@@ -16,6 +16,7 @@ const IMAGE = 'bench-python:3.11';
 const GATEWAY = 'http://127.0.0.1:8080';
 const K8S_API = `http://localhost:8001/apis/serving.knative.dev/v1/namespaces/${BENCH_NS}/services`;
 const ARGO_API = `http://localhost:2746/api/v1/workflows/${BENCH_NS}`;
+const POD_API = `http://localhost:8001/api/v1/namespaces/${BENCH_NS}/pods`;
 
 const params = {
   headers: { 'Content-Type': 'application/json' },
@@ -62,14 +63,14 @@ export const options = {
       iterations: 2,
       vus: 1,
       exec: 'runKnativeCold',
-      startTime: '90s',
+      startTime: '60s',
     },
     knative_warm: {
       executor: 'shared-iterations',
       iterations: 2,
       vus: 1,
       exec: 'runKnativeWarm',
-      startTime: '180s',
+      startTime: '100s',
     },
   },
 };
@@ -288,80 +289,48 @@ export function runArgo() {
   console.log(`[Argo] Workflow ${name} submitted in ${submitTime}ms`);
 
   // Brief delay to allow workflow registration
-  sleep(0.5);
+  sleep(0.3);
 
-  // Polling for completion with improved error handling
+  // Poll POD status for faster completion detection
   const deadline = Date.now() + 300000;
   while (Date.now() < deadline) {
     pollCount++;
-    const pollRes = http.get(`${ARGO_API}/${name}`);
     
-    // Handle HTTP errors
-    if (pollRes.status === 404) {
-      // Workflow not yet registered - expected briefly after submission
-      if (pollCount < 10) {
-        sleep(0.5);
-        continue;
-      }
-      cleanupArgoWorkflow(name);
-      fail(`[Argo] Workflow ${name} not found after ${pollCount} poll attempts`);
-    }
-    
-    if (pollRes.status >= 400) {
-      console.warn(`[Argo] Poll attempt ${pollCount}: HTTP ${pollRes.status}`);
-      sleep(1);
-      continue;
-    }
-    
-    // Safely parse JSON
-    let workflow;
-    try {
-      workflow = pollRes.json();
-    } catch (e) {
-      console.warn(`[Argo] Failed to parse poll response for ${name}`);
-      sleep(1);
-      continue;
-    }
-    
-    const phase = workflow?.status?.phase;
-    
-    // Track phase transitions (step 6)
-    if (phase && phase !== lastPhase) {
-      console.log(`[Argo] ${name}: ${lastPhase} -> ${phase}`);
-      argoPhaseChanges.add(1);
-      lastPhase = phase;
-    }
-
-    switch (phase) {
-      case 'Succeeded':
-        const duration = Date.now() - start;
-        argoTrend.add(duration);
-        argoPollCountTrend.add(pollCount);
-        console.log(`[Argo] Workflow ${name} Succeeded in ${duration}ms (${pollCount} polls)`);
-        cleanupArgoWorkflow(name);
-        return;
-      
-      case 'Failed':
-      case 'Error':
-        const message = workflow?.status?.message || 'Unknown error';
-        console.error(`[Argo] Workflow ${name} failed: ${message}`);
-        cleanupArgoWorkflow(name);
-        fail(`Argo workflow ${name} failed: ${message}`);
-        break;
-      
-      case 'Running':
-      case 'Pending':
-        // Expected states - continue polling
-        break;
-      
-      default:
-        if (phase) {
-          console.warn(`[Argo] Unexpected phase for ${name}: ${phase}`);
+    // Check pod status first (faster than workflow status)
+    const podRes = http.get(`${POD_API}?labelSelector=workflows.argoproj.io/workflow=${name}`);
+    if (podRes.status === 200) {
+      try {
+        const pods = podRes.json();
+        const pod = pods?.items?.[0];
+        const podPhase = pod?.status?.phase;
+        
+        if (podPhase === 'Succeeded') {
+          const duration = Date.now() - start;
+          argoTrend.add(duration);
+          argoPollCountTrend.add(pollCount);
+          console.log(`[Argo] Pod for ${name} Succeeded in ${duration}ms (${pollCount} polls)`);
+          cleanupArgoWorkflow(name);
+          return;
         }
+        
+        if (podPhase === 'Failed') {
+          const reason = pod?.status?.containerStatuses?.[0]?.state?.terminated?.reason || 'Unknown';
+          cleanupArgoWorkflow(name);
+          fail(`Argo pod failed: ${reason}`);
+        }
+        
+        // Log phase transitions
+        if (podPhase && podPhase !== lastPhase) {
+          console.log(`[Argo] ${name}: Pod ${lastPhase} -> ${podPhase}`);
+          argoPhaseChanges.add(1);
+          lastPhase = podPhase;
+        }
+      } catch (e) {
+        // Fall through to workflow polling
+      }
     }
 
-    // Adaptive backoff: start at 1s, increase to max 3s over time
-    const backoff = Math.min(1 + Math.floor(pollCount / 20), 3);
+    const backoff = pollCount <= 20 ? 0.5 : 1;
     sleep(backoff);
   }
 

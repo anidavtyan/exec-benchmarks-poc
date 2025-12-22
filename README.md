@@ -59,11 +59,11 @@ export const options = {
     },
     knative_cold: {
       iterations: 20,
-      startTime: '90s',    // Start after Argo completes
+      startTime: '10m',    // Start after Argo completes
     },
     knative_warm: {
       iterations: 20,
-      startTime: '180s',
+      startTime: '20m',
     },
   },
 };
