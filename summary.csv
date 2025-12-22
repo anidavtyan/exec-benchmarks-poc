@@ -1,6 +1,12 @@
 Metric,Avg,Min,Med,Max,P(90),P(95)
-knative_warm_request_ms,383.50,214.00,383.50,553.00,519.10,536.05
-knative_cold_start_ms,3827.50,3299.00,3827.50,4356.00,4250.30,4303.15
-argo_lifecycle_ms,10146.50,9257.00,10146.50,11036.00,10858.10,10947.05
-argo_submit_ms,160.00,59.00,160.00,261.00,240.80,250.90
-argo_poll_count,18.50,17.00,18.50,20.00,19.70,19.85
+knative_warm_request_ms,N/A,N/A,N/A,N/A,N/A,N/A
+knative_cold_start_ms,N/A,N/A,N/A,N/A,N/A,N/A
+knative_faas_cold_ms,N/A,N/A,N/A,N/A,N/A,N/A
+knative_faas_warm_ms,28.90,16.00,28.50,51.00,40.20,45.60
+knative_faas_exec_ms,4.41,2.98,4.27,6.43,5.94,6.19
+argo_lifecycle_ms,N/A,N/A,N/A,N/A,N/A,N/A
+argo_submit_ms,N/A,N/A,N/A,N/A,N/A,N/A
+argo_scheduling_ms,N/A,N/A,N/A,N/A,N/A,N/A
+argo_pending_ms,N/A,N/A,N/A,N/A,N/A,N/A
+argo_running_ms,N/A,N/A,N/A,N/A,N/A,N/A
+argo_poll_count,N/A,N/A,N/A,N/A,N/A,N/A
